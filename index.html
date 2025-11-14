@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Admin Panel — TopX (No Search, Restored Refresh)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#f5f9ff;--card:#ffffff;--muted:#7b8897;--blue:#1187e6;--accent:#0bb24a;}
+  *{box-sizing:border-box}
+  body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;margin:16px;background:var(--bg);color:#0b1220;-webkit-font-smoothing:antialiased}
+  .container{max-width:980px;margin:0 auto}
+  h1{font-size:26px;text-align:center;margin-bottom:12px;font-weight:800}
+  .panel{
+    background:linear-gradient(180deg,#ffffff, #f8fbff);
+    border-radius:14px;padding:14px;box-shadow:0 8px 30px rgba(18,30,60,0.06);
+  }
+
+  .panel-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+  .title{display:flex;align-items:center;gap:10px;font-weight:800;color:var(--blue);font-size:18px}
+  .controls{display:flex;align-items:center;gap:8px}
+
+  /* metrics as buttons */
+  .metrics{display:flex;gap:10px;margin:10px 0}
+  .metric-btn{
+    flex:1;
+    background:#ffffff;border:1px solid rgba(11,17,28,0.06);
+    border-radius:12px;padding:12px;text-align:center;cursor:pointer;
+    transition:transform .12s, box-shadow .12s;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+  }
+  .metric-btn:hover{transform:translateY(-4px);box-shadow:0 8px 18px rgba(11,17,28,0.06)}
+  .metric-btn.active{background:linear-gradient(180deg,rgba(17,135,230,0.06), #fff);border-color:rgba(17,135,230,0.12)}
+  .metric-label{color:var(--muted);font-size:13px}
+  .metric-value{font-size:20px;color:var(--blue);font-weight:800;margin-top:6px}
+
+  /* Refresh button restored style (as requested) */
+  .refresh-btn{
+    background: linear-gradient(180deg, #1fa3ff, #0f7fd8);
+    color:white;
+    border:none;
+    padding:10px 18px;
+    border-radius:28px;
+    font-weight:800;
+    cursor:pointer;
+    box-shadow: 0 8px 18px rgba(15,127,216,0.18);
+    transition:transform .12s ease, box-shadow .12s ease, opacity .12s ease;
+  }
+  .refresh-btn:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(15,127,216,0.22)}
+  .refresh-btn:active{transform:translateY(-1px);box-shadow:0 10px 22px rgba(15,127,216,0.18)}
+
+  .list{margin-top:12px;display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow:auto;padding-right:6px}
+  .entry{
+    display:flex;align-items:center;justify-content:space-between;background:#fff;padding:12px;border-radius:12px;border:1px solid rgba(11,17,28,0.04);
+    transform-origin:top;opacity:1; transition:transform .28s cubic-bezier(.2,.9,.2,1), opacity .24s ease, box-shadow .24s;
+    box-shadow:0 6px 18px rgba(18,30,60,0.04);
+  }
+  .entry.new{transform:translateY(-8px);opacity:0}
+  .entry.show{transform:none;opacity:1}
+  .entry.removing{opacity:0;transform:translateY(-8px);pointer-events:none}
+
+  .entry-left{display:block;flex:1;min-width:0}
+  .tiny-no{color:#ff5050;font-weight:800;margin-bottom:6px}
+  .entry-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .label-col{min-width:70px;color:var(--blue);font-weight:700}
+  .val{font-weight:700;color:#0b1220;word-break:break-all}
+  .meta{color:#5c6b77;margin-top:8px;font-size:13px}
+
+  .actions{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+  .copy-btn{background:#eef5ff;border:none;padding:8px 12px;border-radius:10px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+  .copy-btn.copied{background:var(--accent);color:white}
+  .green-dot{width:12px;height:12px;background:var(--accent);border-radius:999px;display:inline-block;margin-left:8px}
+  .footer-note{margin-top:12px;color:#778392;text-align:center;padding-top:8px;border-top:1px solid rgba(11,17,28,0.03);border-radius:0 0 12px 12px}
+  .empty{text-align:center;color:#8895a3;padding:28px 0}
+
+  /* toast */
+  .toast{position:fixed;right:16px;bottom:16px;background:#0b1220;color:white;padding:10px 14px;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,0.2);opacity:0;transform:translateY(8px);transition:opacity .22s,transform .22s}
+  .toast.show{opacity:1;transform:none}
+
+  /* responsive: mobile friendly */
+  @media (max-width:600px){
+    body{margin:10px}
+    .panel{padding:12px}
+    .panel-top{flex-direction:column;align-items:flex-start}
+    .controls{width:100%;display:flex;justify-content:flex-end}
+    .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+    .metric-label{font-size:12px}
+    .metric-value{font-size:18px}
+    .list{max-height:55vh}
+    .refresh-btn{padding:10px 14px;border-radius:22px}
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>Made By MD Vakim Khan💝</h1>
+
+    <div class="panel" id="panel">
+      <div class="panel-top">
+        <div class="title">👑 Admin Panel</div>
+        <div class="controls">
+          <!-- search removed as requested -->
+          <button class="refresh-btn" id="refreshBtn" title="Refresh (r)">Refresh</button>
+        </div>
+      </div>
+
+      <div class="metrics" role="tablist" aria-label="Filters">
+        <button id="btnTotal" class="metric-btn active" data-filter="total" aria-pressed="true">
+          <div class="metric-label">Total</div>
+          <div class="metric-value" id="totalCount">0</div>
+        </button>
+        <button id="btnMonth" class="metric-btn" data-filter="month" aria-pressed="false">
+          <div class="metric-label">This Month</div>
+          <div class="metric-value" id="monthCount">0</div>
+        </button>
+        <button id="btnToday" class="metric-btn" data-filter="today" aria-pressed="false">
+          <div class="metric-label">Today</div>
+          <div class="metric-value" id="todayCount">0</div>
+        </button>
+      </div>
+
+      <div id="listContainer" class="list" aria-live="polite">
+        <div class="empty" id="emptyMessage">Live updates from Firebase Realtime DB — adds/removes sync automatically.</div>
+      </div>
+
+      <div class="footer-note">Live updates from Firebase Realtime DB — adds/removes sync automatically.</div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <script>
+    // ---------- Firebase config (same) ----------
+    const firebaseConfig = {
+      apiKey: "AIzaSyC1yO-a5KWURQebXiA2l7AzW3q9OJWtNGc",
+      authDomain: "dddd-25fc8.firebaseapp.com",
+      databaseURL: "https://dddd-25fc8-default-rtdb.firebaseio.com",
+      projectId: "dddd-25fc8",
+      storageBucket: "dddd-25fc8.firebasestorage.app",
+      messagingSenderId: "37583191429",
+      appId: "1:37583191429:web:9d47bc853b7e505866d8ec",
+      measurementId: "G-X6BF56G8H5"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // Elements
+    const listContainer = document.getElementById('listContainer');
+    const emptyMessage = document.getElementById('emptyMessage');
+    const totalCountEl = document.getElementById('totalCount');
+    const monthCountEl = document.getElementById('monthCount');
+    const todayCountEl = document.getElementById('todayCount');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const toast = document.getElementById('toast');
+    const btnTotal = document.getElementById('btnTotal');
+    const btnMonth = document.getElementById('btnMonth');
+    const btnToday = document.getElementById('btnToday');
+
+    // In-memory structures
+    const entries = new Map(); // key -> {data, node}
+    const order = []; // newest-first keys
+
+    // Current filter state: 'total' | 'month' | 'today'
+    let currentFilter = 'total';
+
+    // Helpers
+    function formatTS(ts){
+      const d = new Date(ts || Date.now());
+      return d.toLocaleString();
+    }
+    function showToast(msg, timeout=1400){
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(()=> toast.classList.remove('show'), timeout);
+    }
+
+    function updateCounts(){
+      const now = new Date();
+      const thisMonth = now.getMonth();
+      const thisYear = now.getFullYear();
+      const todayDate = now.getDate();
+      let total=0, month=0, today=0;
+      for(const v of entries.values()){
+        total++;
+        const d = new Date(v.data.ts || 0);
+        if(d.getFullYear()===thisYear && d.getMonth()===thisMonth) month++;
+        if(d.getFullYear()===thisYear && d.getMonth()===thisMonth && d.getDate()===todayDate) today++;
+      }
+      totalCountEl.textContent = total;
+      monthCountEl.textContent = month;
+      todayCountEl.textContent = today;
+    }
+
+    // create node
+    function createNode(key, data, visibleIndex){
+      const wrap = document.createElement('div');
+      wrap.className = 'entry new';
+      wrap.dataset.key = key;
+
+      const left = document.createElement('div'); left.className='entry-left';
+      const tiny = document.createElement('div'); tiny.className='tiny-no'; tiny.textContent = visibleIndex;
+
+      const row1 = document.createElement('div'); row1.className='entry-row';
+      const lbl1 = document.createElement('div'); lbl1.className='label-col'; lbl1.textContent='User:';
+      const val1 = document.createElement('div'); val1.className='val'; val1.textContent = data.phone || data.email || '';
+      row1.append(lbl1, val1);
+
+      const row2 = document.createElement('div'); row2.className='entry-row';
+      const lbl2 = document.createElement('div'); lbl2.className='label-col'; lbl2.textContent='Password:';
+      const val2 = document.createElement('div'); val2.className='val'; val2.textContent = data.password || '';
+      row2.append(lbl2, val2);
+
+      const meta = document.createElement('div'); meta.className='meta'; meta.textContent = formatTS(data.ts || Date.now());
+
+      left.append(tiny, row1, row2, meta);
+
+      const right = document.createElement('div'); right.className='actions';
+      const copyPhoneBtn = document.createElement('button'); copyPhoneBtn.className='copy-btn'; copyPhoneBtn.textContent='Copy';
+      copyPhoneBtn.title = 'Copy user';
+      copyPhoneBtn.addEventListener('click', async ()=>{
+        const text = val1.textContent || '';
+        const ok = await tryCopy(text);
+        if(ok){ copyPhoneBtn.classList.add('copied'); copyPhoneBtn.textContent='Copied'; setTimeout(()=>{ copyPhoneBtn.classList.remove('copied'); copyPhoneBtn.textContent='Copy' },1500); showToast('User copied'); }
+        else showToast('Copy failed');
+      });
+
+      const copyPassBtn = document.createElement('button'); copyPassBtn.className='copy-btn'; copyPassBtn.textContent='Copy';
+      copyPassBtn.title = 'Copy password';
+      copyPassBtn.addEventListener('click', async ()=>{
+        const text = val2.textContent || '';
+        const ok = await tryCopy(text);
+        if(ok){ copyPassBtn.classList.add('copied'); copyPassBtn.textContent='Copied'; setTimeout(()=>{ copyPassBtn.classList.remove('copied'); copyPassBtn.textContent='Copy' },1500); showToast('Password copied'); }
+        else showToast('Copy failed');
+      });
+
+      const dot = document.createElement('span'); dot.className='green-dot'; dot.title='New';
+      right.append(copyPhoneBtn, copyPassBtn, dot);
+
+      wrap.append(left, right);
+
+      // animate enter
+      requestAnimationFrame(()=>{ wrap.classList.add('show'); wrap.classList.remove('new'); });
+      return wrap;
+    }
+
+    // robust copy with fallback
+    async function tryCopy(text){
+      if(!text) return false;
+      try {
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch(e){}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch(e){
+        return false;
+      }
+    }
+
+    // insert, update, remove
+    function insertEntry(key, data){
+      if(entries.has(key)) return;
+      order.unshift(key);
+      const node = createNode(key, data, order.indexOf(key) + 1);
+      entries.set(key, {data, node});
+      if(listContainer.contains(emptyMessage)) listContainer.removeChild(emptyMessage);
+      if(listContainer.firstChild) listContainer.insertBefore(node, listContainer.firstChild);
+      else listContainer.appendChild(node);
+      updateIndices();
+      updateCounts();
+      applyCurrentFilterToNode(node, data);
+      if(listContainer.scrollTop < 40) listContainer.scrollTo({top:0, behavior:'smooth'});
+    }
+
+    function updateEntry(key, data){
+      if(!entries.has(key)) {
+        insertEntry(key, data);
+        return;
+      }
+      const item = entries.get(key);
+      item.data = data;
+      const node = item.node;
+      const valEls = node.querySelectorAll('.val');
+      if(valEls[0]) valEls[0].textContent = data.phone || data.email || '';
+      if(valEls[1]) valEls[1].textContent = data.password || '';
+      const meta = node.querySelector('.meta');
+      if(meta) meta.textContent = formatTS(data.ts || Date.now());
+      updateCounts();
+      applyCurrentFilterToNode(node, data);
+    }
+
+    function removeEntry(key){
+      const item = entries.get(key);
+      if(!item) return;
+      const node = item.node;
+      node.classList.add('removing');
+      setTimeout(()=> {
+        if(node.parentNode) node.parentNode.removeChild(node);
+        entries.delete(key);
+        const i = order.indexOf(key);
+        if(i>=0) order.splice(i,1);
+        if(order.length===0 && !listContainer.contains(emptyMessage)) listContainer.appendChild(emptyMessage);
+        updateIndices();
+        updateCounts();
+      }, 260);
+    }
+
+    function updateIndices(){
+      const nodes = listContainer.querySelectorAll('.entry');
+      nodes.forEach((n, idx)=>{
+        const t = n.querySelector('.tiny-no');
+        if(t) t.textContent = idx + 1;
+      });
+    }
+
+    // Filter helpers (only metric-based now)
+    function matchesFilter(data, filter){
+      if(!data) return false;
+      if(filter === 'total') return true;
+      const d = new Date(data.ts || 0);
+      const now = new Date();
+      if(filter === 'month') return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+      if(filter === 'today') return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+      return true;
+    }
+
+    function applyCurrentFilterToNode(node, data){
+      if(currentFilter === 'total'){
+        node.style.display = '';
+        return;
+      }
+      if(matchesFilter(data, currentFilter)) node.style.display = '';
+      else node.style.display = 'none';
+      const visible = listContainer.querySelectorAll('.entry:not([style*="display: none"])');
+      visible.forEach((n, i)=> { const t = n.querySelector('.tiny-no'); if(t) t.textContent = i+1; });
+    }
+
+    function applyFilterToAll(){
+      let anyVisible = false;
+      order.forEach((k)=>{
+        const it = entries.get(k);
+        if(!it) return;
+        const show = matchesFilter(it.data, currentFilter);
+        it.node.style.display = show ? '' : 'none';
+        if(show) anyVisible = true;
+      });
+      if(!anyVisible){
+        if(!listContainer.contains(emptyMessage)) listContainer.appendChild(emptyMessage);
+      } else {
+        if(listContainer.contains(emptyMessage)) listContainer.removeChild(emptyMessage);
+      }
+      const visible = listContainer.querySelectorAll('.entry:not([style*="display: none"])');
+      visible.forEach((n, i)=> { const t = n.querySelector('.tiny-no'); if(t) t.textContent = i+1; });
+    }
+
+    // Debounce util
+    function debounce(fn, wait=200){
+      let t;
+      return function(...a){ clearTimeout(t); t = setTimeout(()=> fn.apply(this,a), wait); };
+    }
+
+    // DB listeners
+    const submissionsRef = db.ref('submissions');
+
+    submissionsRef.on('child_added', snap=>{
+      const key = snap.key;
+      const data = snap.val();
+      insertEntry(key, data);
+    });
+
+    submissionsRef.on('child_changed', snap=>{
+      const key = snap.key;
+      const data = snap.val();
+      updateEntry(key, data);
+    });
+
+    submissionsRef.on('child_removed', snap=>{
+      const key = snap.key;
+      removeEntry(key);
+    });
+
+    // initial load
+    (async function initialLoad(){
+      try{
+        const s = await submissionsRef.once('value');
+        const obj = s.val() || {};
+        const arr = Object.keys(obj).map(k=> ({k, v: obj[k]}));
+        arr.sort((a,b)=> (b.v.ts || 0) - (a.v.ts || 0));
+        if(arr.length === 0){
+          if(!listContainer.contains(emptyMessage)) listContainer.appendChild(emptyMessage);
+        } else {
+          if(listContainer.contains(emptyMessage)) listContainer.removeChild(emptyMessage);
+          arr.forEach((it, idx)=>{
+            const node = createNode(it.k, it.v, idx+1);
+            entries.set(it.k, {data: it.v, node});
+            order.push(it.k);
+            listContainer.appendChild(node);
+            requestAnimationFrame(()=> { node.classList.add('show'); node.classList.remove('new'); });
+          });
+        }
+        updateCounts();
+      } catch(e){
+        console.warn('initial load failed', e);
+        showToast('Initial load failed');
+      }
+    })();
+
+    // Refresh: reconcile (debounced)
+    const doRefresh = debounce(async ()=>{
+      refreshBtn.textContent = 'Refreshing...';
+      refreshBtn.disabled = true;
+      try{
+        const s = await submissionsRef.once('value');
+        const obj = s.val() || {};
+        const incomingKeys = new Set(Object.keys(obj));
+        const incomingArr = Object.keys(obj).map(k=> ({k, v: obj[k]}));
+        incomingArr.sort((a,b)=> (b.v.ts||0) - (a.v.ts||0));
+        // add/update in order
+        incomingArr.forEach((it, idx)=>{
+          const key = it.k; const data = it.v;
+          if(entries.has(key)){
+            const existing = entries.get(key).data;
+            if(JSON.stringify(existing) !== JSON.stringify(data)) updateEntry(key, data);
+            const curIdx = order.indexOf(key);
+            if(curIdx !== idx){
+              order.splice(curIdx,1);
+              order.splice(idx,0,key);
+              const node = entries.get(key).node;
+              if(node){
+                const refNode = listContainer.children[idx];
+                if(refNode) listContainer.insertBefore(node, refNode);
+                else listContainer.appendChild(node);
+              }
+            }
+          } else {
+            const node = createNode(key, data, idx+1);
+            entries.set(key, {data, node});
+            order.splice(idx,0,key);
+            listContainer.insertBefore(node, listContainer.firstChild);
+          }
+        });
+        // remove missing
+        for(const existingKey of Array.from(entries.keys())){
+          if(!incomingKeys.has(existingKey)) removeEntry(existingKey);
+        }
+        updateCounts();
+        applyFilterToAll();
+        showToast('Refreshed');
+      } catch(err){
+        console.error('Refresh failed', err);
+        showToast('Refresh error');
+      } finally {
+        setTimeout(()=>{ refreshBtn.textContent = 'Refresh'; refreshBtn.disabled = false; }, 600);
+      }
+    }, 300);
+
+    refreshBtn.addEventListener('click', doRefresh);
+
+    // Metric buttons behavior (filter)
+    function setActiveMetric(filter){
+      currentFilter = filter;
+      [btnTotal, btnMonth, btnToday].forEach(b=> {
+        const f = b.dataset.filter;
+        const active = (f === filter);
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      applyFilterToAll();
+    }
+
+    btnTotal.addEventListener('click', ()=> setActiveMetric('total'));
+    btnMonth.addEventListener('click', ()=> setActiveMetric('month'));
+    btnToday.addEventListener('click', ()=> setActiveMetric('today'));
+
+    // Keyboard helper: 'r' to refresh when not typing
+    window.addEventListener('keydown',(e)=>{
+      if(e.key === 'r' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') doRefresh();
+    });
+
+    // Cleanup on leave
+    window.addEventListener('beforeunload', ()=> { try{ submissionsRef.off(); } catch(e){} });
+
+    // initial filter state
+    setActiveMetric('total');
+  </script>
+</body>
+</html> 
